@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SubQ 半自动登录</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --line: #e4e6eb;
+    --text: #16181d;
+    --muted: #6b7280;
+    --accent: #111318;
+    --ok: #14804a;
+    --warn: #b45309;
+    --bad: #b42318;
+    --chip: #eef0f4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 22px; background: var(--card); border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 5;
+  }
+  .logo { font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+  .logo span { color: #e04a3a; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #c3c7cf; display: inline-block; margin-right: 6px; }
+  .dot.on { background: var(--ok); }
+  .dot.off { background: var(--bad); }
+  .status-text { color: var(--muted); font-size: 12px; }
+  main {
+    display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 18px;
+    padding: 18px 22px 40px; max-width: 1280px; margin: 0 auto;
+  }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .card h2 { margin: 0; padding: 13px 15px; font-size: 13px; border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 600; }
+  .accounts { display: flex; flex-direction: column; height: calc(100vh - 120px); min-height: 480px; }
+  .search { padding: 10px; border-bottom: 1px solid var(--line); }
+  .search input {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+    font: inherit; outline: none; background: #fbfbfc;
+  }
+  .search input:focus { border-color: #9aa1ad; background: #fff; }
+  .filters { display: flex; gap: 6px; padding: 0 10px 10px; flex-wrap: wrap; }
+  .fbtn {
+    border: 1px solid var(--line); background: #fff; border-radius: 999px;
+    padding: 4px 11px; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer;
+  }
+  .fbtn.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .fbtn.new { margin-left: auto; color: #2563eb; border-color: #c7d7f5; }
+  .fbtn.new:disabled { opacity: .5; cursor: default; }
+  .tag {
+    font-size: 10px; padding: 1px 6px; border-radius: 999px; flex: none;
+    background: #eef0f4; color: var(--muted);
+  }
+  .tag.icloud { background: #e8f1ff; color: #2563eb; }
+  .list { flex: 1; overflow: auto; }
+  .row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 14px; border-bottom: 1px solid #f0f1f4; cursor: pointer;
+    font-size: 13px;
+  }
+  .row:hover { background: #f8f9fb; }
+  .row.sel { background: #eef4ff; box-shadow: inset 3px 0 0 #2563eb; }
+  .row .mail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pager { display: flex; align-items: center; justify-content: space-between; padding: 9px 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .pager button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .pager button:disabled { opacity: .4; cursor: default; }
+  .panel { padding: 16px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .field input[type=text], .field input[type=password] {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+    font: inherit; outline: none; background: #fbfbfc;
+  }
+  .field input:focus { border-color: #9aa1ad; background: #fff; }
+  .selected {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #f8f9fb; border: 1px dashed #d7dae0; border-radius: 8px; padding: 11px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+  }
+  .selected.empty { color: var(--muted); font-family: inherit; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 8px 16px; font: inherit; cursor: pointer; color: var(--muted); }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .actions { display: flex; gap: 10px; margin-top: 4px; }
+  .btn {
+    border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; cursor: pointer;
+    background: var(--accent); color: #fff; font-weight: 600;
+  }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.ghost { background: #fff; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  .btn.danger { background: var(--bad); }
+  .hint { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .hint b { color: var(--text); }
+  .live { margin-top: 18px; }
+  .stages { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 16px 0; }
+  .chip {
+    font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--chip); color: var(--muted);
+  }
+  .chip.done { background: #e8f5ee; color: var(--ok); }
+  .chip.active { background: #fff3d6; color: var(--warn); }
+  .chip.bad { background: #fde8e6; color: var(--bad); }
+  .logwrap { padding: 14px 16px 16px; }
+  pre.log {
+    margin: 0; height: 300px; overflow: auto; background: #0f1115; color: #d7dbe2;
+    border-radius: 10px; padding: 12px 14px; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  pre.log .t { color: #6b7280; }
+  pre.log .err { color: #ff8a80; }
+  pre.log .ok { color: #69d39b; }
+  .result { padding: 0 16px 16px; }
+  .result .box { border: 1px solid #cfe9db; background: #f2fbf6; border-radius: 10px; padding: 13px 14px; }
+  .result .path { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); margin-top: 4px; word-break: break-all; }
+  .result .masked { font: 15px ui-monospace, Menlo, monospace; margin-top: 6px; }
+  .errorbar { margin: 12px 16px 0; padding: 10px 12px; border-radius: 8px; background: #fde8e6; color: var(--bad); font-size: 13px; }
+  .history { padding: 8px 16px 16px; }
+  .history div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #f0f1f4; font-size: 12px; color: var(--muted); }
+  .history div:last-child { border-bottom: 0; }
+  .state-ok { color: var(--ok); }
+  .state-bad { color: var(--bad); }
+  .state-run { color: var(--warn); }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .accounts { height: 420px; min-height: 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Sub<span>Q</span> 半自动登录</div>
+  <div class="status-text"><span id="mdDot" class="dot"></span><span id="mdText">检查 Maildesk…</span></div>
+  <div class="status-text" id="countText"></div>
+</header>
+
+<main>
+  <section class="card accounts">
+    <h2>Maildesk 邮箱</h2>
+    <div class="search"><input id="q" type="text" placeholder="搜索邮箱，例如 aaafdi…" autocomplete="off"></div>
+    <div class="filters">
+      <button class="fbtn on" type="button" data-p="">全部</button>
+      <button class="fbtn" type="button" data-p="icloud">iCloud</button>
+      <button class="fbtn" type="button" data-p="hotmail">Hotmail</button>
+      <button class="fbtn new" id="newAlias" type="button">+ iCloud 新邮箱</button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="pager">
+      <button id="prev" type="button">上一页</button>
+      <span id="pageInfo">—</span>
+      <button id="next" type="button">下一页</button>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>启动任务</h2>
+      <div class="panel">
+        <div class="field">
+          <label>登录邮箱</label>
+          <div class="selected empty" id="selected">未选择，从左侧点一个邮箱</div>
+        </div>
+        <div class="field">
+          <label>模式</label>
+          <div class="seg">
+            <button type="button" id="modeLogin" class="on">登录</button>
+            <button type="button" id="modeSignup">注册</button>
+          </div>
+        </div>
+        <div class="field" id="passwordNote" style="display:none">
+          <label>注册密码</label>
+          <div class="selected empty" style="font-family:inherit">自动随机生成，记录到 accounts.txt（权限 600）</div>
+        </div>
+        <div class="field">
+          <label>API Key 标签（可选）</label>
+          <input id="keyName" type="text" placeholder="例如 laptop-cli" autocomplete="off">
+        </div>
+        <div class="actions">
+          <button class="btn" id="start" type="button" disabled>开始</button>
+          <button class="btn danger" id="cancel" type="button" style="display:none">取消任务</button>
+        </div>
+        <div class="hint">启动后请在打开的 <b>Chrome</b> 窗口里勾选 “I'm not a robot”。验证通过后自动读码、登录、建 Key。<br>注册模式使用独立的浏览器目录，不复用已有登录态。</div>
+      </div>
+    </div>
+
+    <div class="card live">
+      <h2>任务状态</h2>
+      <div class="stages" id="stages"></div>
+      <div class="errorbar" id="errorbar" style="display:none"></div>
+      <div class="logwrap"><pre class="log" id="log">等待任务…</pre></div>
+      <div class="result" id="result" style="display:none">
+        <div class="box">
+          <div><b>API Key 已创建</b> <span id="keyChars" class="status-text"></span></div>
+          <div class="masked" id="keyMasked"></div>
+          <div class="path" id="keyPath"></div>
+          <div class="actions" style="margin-top:10px">
+            <button class="btn ghost" id="copyKey" type="button">复制完整 key</button>
+            <button class="btn ghost" id="copyPassword" type="button" style="display:none">复制密码</button>
+          </div>
+        </div>
+      </div>
+      <div class="history" id="history"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const state = {
+  q: "", offset: 0, limit: 50, total: 0, selected: null, selectedItem: null,
+  provider: "", items: [],
+  signup: false, job: null, history: [], jobId: null, lastLogCount: 0,
+};
+
+const $ = (id) => document.getElementById(id);
+
+const STAGE_LABELS = [
+  ["login", "打开登录页"],
+  ["captcha", "人机验证"],
+  ["email", "填写邮箱"],
+  ["code", "读取验证码"],
+  ["session", "登录成功"],
+  ["key", "创建 Key"],
+  ["done", "已保存"],
+];
+
+function setStatus(ok, text) {
+  $("mdDot").className = "dot " + (ok ? "on" : "off");
+  $("mdText").textContent = text;
+}
+
+async function checkHealth() {
+  try {
+    const r = await fetch("/api/health");
+    const d = await r.json();
+    if (d.maildesk) {
+      setStatus(true, "Maildesk 已连接");
+      const parts = [d.count + " 个可用邮箱"];
+      if (d.icloud) parts.push("iCloud " + d.icloud);
+      $("countText").textContent = parts.join(" · ");
+    } else {
+      setStatus(false, "Maildesk 未连接");
+    }
+  } catch (e) {
+    setStatus(false, "控制台服务异常");
+  }
+}
+
+async function loadAccounts() {
+  const params = new URLSearchParams({
+    q: state.q, offset: state.offset, limit: state.limit, provider: state.provider,
+  });
+  try {
+    const r = await fetch("/api/accounts?" + params);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "加载失败");
+    state.total = d.total;
+    state.items = d.items;
+    renderList(d.items);
+    const page = Math.floor(state.offset / state.limit) + 1;
+    const pages = Math.max(1, Math.ceil(state.total / state.limit));
+    $("pageInfo").textContent = page + " / " + pages + "（" + state.total + "）";
+    $("prev").disabled = state.offset === 0;
+    $("next").disabled = state.offset + state.limit >= state.total;
+  } catch (e) {
+    $("list").textContent = "加载失败：" + e.message;
+  }
+}
+
+function renderList(items) {
+  const list = $("list");
+  list.innerHTML = "";
+  if (!items.length) {
+    const d = document.createElement("div");
+    d.className = "row";
+    d.style.color = "var(--muted)";
+    d.textContent = "没有匹配的邮箱";
+    list.appendChild(d);
+    return;
+  }
+  for (const item of items) {
+    const row = document.createElement("div");
+    row.className = "row" + (item.email === state.selected ? " sel" : "");
+    const mail = document.createElement("div");
+    mail.className = "mail";
+    mail.textContent = item.email;
+    row.appendChild(mail);
+    if (item.provider) {
+      const tag = document.createElement("span");
+      tag.className = "tag" + (item.provider === "icloud" ? " icloud" : "");
+      tag.textContent = item.provider === "icloud" ? "iCloud" : "Hotmail";
+      row.appendChild(tag);
+    }
+    row.addEventListener("click", () => selectAccount(item));
+    list.appendChild(row);
+  }
+}
+
+function selectAccount(item) {
+  state.selected = item.email;
+  state.selectedItem = item;
+  const box = $("selected");
+  box.textContent = item.email + (item.provider === "icloud" ? "  (iCloud)" : "");
+  box.classList.remove("empty");
+  $("start").disabled = false;
+  renderList(state.items);
+}
+
+function setMode(signup) {
+  state.signup = signup;
+  $("modeLogin").classList.toggle("on", !signup);
+  $("modeSignup").classList.toggle("on", signup);
+  $("passwordNote").style.display = signup ? "block" : "none";
+}
+
+async function startJob() {
+  if (!state.selected) return;
+  $("start").disabled = true;
+  try {
+    const r = await fetch("/api/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: state.selected,
+        signup: state.signup,
+        key_name: $("keyName").value.trim(),
+        provider: (state.selectedItem && state.selectedItem.provider) || "",
+        account_id: (state.selectedItem && state.selectedItem.account_id) || "",
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "启动失败");
+    state.jobId = d.id;
+    state.lastLogCount = 0;
+    $("log").textContent = "";
+    poll();
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    $("start").disabled = !state.selected;
+  }
+}
+
+async function cancelJob() {
+  await fetch("/api/jobs/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  poll();
+}
+
+function renderStages(job) {
+  const wrap = $("stages");
+  wrap.innerHTML = "";
+  const reached = job ? STAGE_LABELS.findIndex(([k]) => k === job.stage) : -1;
+  for (let i = 0; i < STAGE_LABELS.length; i++) {
+    const [key, label] = STAGE_LABELS[i];
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = label;
+    if (job) {
+      if (job.state === "failed" && i === reached) chip.className = "chip bad";
+      else if (i < reached || job.state === "succeeded") chip.className = "chip done";
+      else if (i === reached) chip.className = "chip active";
+    }
+    wrap.appendChild(chip);
+  }
+}
+
+function renderLog(lines) {
+  const log = $("log");
+  if (!lines.length) return;
+  const nearBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+  const frag = document.createDocumentFragment();
+  const start = Math.max(state.lastLogCount, 0);
+  for (let i = start; i < lines.length; i++) {
+    const line = lines[i];
+    const span = document.createElement("span");
+    span.className = "t";
+    span.textContent = "[" + line.t + "] ";
+    const body = document.createElement("span");
+    body.textContent = line.text + "\n";
+    if (/失败|错误|超时|Traceback|Error/i.test(line.text)) body.className = "err";
+    else if (/完成|已保存|已创建|成功/.test(line.text)) body.className = "ok";
+    frag.appendChild(span);
+    frag.appendChild(body);
+  }
+  log.appendChild(frag);
+  state.lastLogCount = lines.length;
+  if (nearBottom) log.scrollTop = log.scrollHeight;
+}
+
+async function poll() {
+  let d;
+  try {
+    const r = await fetch("/api/jobs/current");
+    d = await r.json();
+  } catch (e) { return; }
+  state.job = d.job;
+  const job = d.job;
+  $("cancel").style.display = job && job.state === "running" ? "inline-block" : "none";
+  $("start").disabled = !state.selected || (job && job.state === "running");
+  $("start").textContent = job && job.state === "running" ? "运行中…" : "开始";
+
+  if (job) {
+    if (job.id !== state.jobId) {
+      state.jobId = job.id;
+      $("log").textContent = "";
+      state.lastLogCount = 0;
+    }
+    renderStages(job);
+    renderLog(job.lines || []);
+    const err = $("errorbar");
+    if (job.error) { err.style.display = "block"; err.textContent = "失败：" + job.error; }
+    else err.style.display = "none";
+    const res = $("result");
+    $("copyPassword").style.display = job.signup ? "inline-block" : "none";
+    if (job.key_path) {
+      res.style.display = "block";
+      $("keyMasked").textContent = job.key_masked || "（见文件）";
+      $("keyChars").textContent = job.key_chars ? "共 " + job.key_chars + " 字符" : "";
+      $("keyPath").textContent = job.key_path;
+    } else {
+      res.style.display = "none";
+    }
+  } else {
+    renderStages(null);
+  }
+  renderHistory(d.history || []);
+}
+
+function renderHistory(items) {
+  const box = $("history");
+  box.innerHTML = "";
+  for (const j of items) {
+    const row = document.createElement("div");
+    const left = document.createElement("span");
+    const label = (j.provider === "icloud" ? "iCloud · " : "") + j.email;
+    left.textContent = label + (j.signup ? " · 注册" : "");
+    const right = document.createElement("span");
+    right.textContent = j.state === "succeeded" ? "成功" : j.state === "failed" ? "失败" : j.state === "cancelled" ? "已取消" : "运行中";
+    right.className = j.state === "succeeded" ? "state-ok" : j.state === "failed" ? "state-bad" : "state-run";
+    row.appendChild(left);
+    row.appendChild(right);
+    box.appendChild(row);
+  }
+}
+
+async function copyKey() {
+  if (!state.job || !state.job.id) return;
+  try {
+    const r = await fetch("/api/jobs/" + state.job.id + "/key");
+    if (!r.ok) throw new Error("key 文件不可读");
+    const text = await r.text();
+    await navigator.clipboard.writeText(text);
+    $("copyKey").textContent = "已复制";
+    setTimeout(() => { $("copyKey").textContent = "复制完整 key"; }, 2000);
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function copyPassword() {
+  if (!state.job || !state.job.id) return;
+  try {
+    const r = await fetch("/api/jobs/" + state.job.id + "/credentials");
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "没有密码记录");
+    await navigator.clipboard.writeText(d.password);
+    $("copyPassword").textContent = "已复制";
+    setTimeout(() => { $("copyPassword").textContent = "复制密码"; }, 2000);
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+let searchTimer = null;
+$("q").addEventListener("input", (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    state.q = e.target.value.trim();
+    state.offset = 0;
+    loadAccounts();
+  }, 250);
+});
+$("prev").addEventListener("click", () => { state.offset = Math.max(0, state.offset - state.limit); loadAccounts(); });
+$("next").addEventListener("click", () => { state.offset += state.limit; loadAccounts(); });
+document.querySelectorAll(".fbtn[data-p]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".fbtn[data-p]").forEach((b) => b.classList.toggle("on", b === btn));
+    state.provider = btn.dataset.p;
+    state.offset = 0;
+    loadAccounts();
+  });
+});
+
+$("newAlias").addEventListener("click", async () => {
+  const btn = $("newAlias");
+  btn.disabled = true;
+  btn.textContent = "创建中…";
+  try {
+    const r = await fetch("/api/icloud/aliases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        account_id: (state.selectedItem && state.selectedItem.account_id) || "",
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "创建失败");
+    document.querySelectorAll(".fbtn[data-p]").forEach((b) => b.classList.toggle("on", b.dataset.p === "icloud"));
+    state.provider = "icloud";
+    state.q = d.email;
+    $("q").value = d.email;
+    state.offset = 0;
+    await loadAccounts();
+    const item = state.items.find((x) => x.email === d.email);
+    if (item) selectAccount(item);
+    btn.textContent = "已创建：" + d.email;
+  } catch (e) {
+    alert(e.message);
+    btn.textContent = "+ iCloud 新邮箱";
+  } finally {
+    btn.disabled = false;
+    setTimeout(() => {
+      if (btn.textContent.startsWith("已创建")) btn.textContent = "+ iCloud 新邮箱";
+    }, 5000);
+  }
+});
+
+$("modeLogin").addEventListener("click", () => setMode(false));
+$("modeSignup").addEventListener("click", () => setMode(true));
+$("start").addEventListener("click", startJob);
+$("cancel").addEventListener("click", cancelJob);
+$("copyKey").addEventListener("click", copyKey);
+$("copyPassword").addEventListener("click", copyPassword);
+
+checkHealth();
+setInterval(checkHealth, 20000);
+loadAccounts();
+renderStages(null);
+poll();
+setInterval(poll, 1500);
+</script>
+</body>
+</html>

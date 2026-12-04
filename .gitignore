@@ -1,0 +1,10 @@
+.DS_Store
+.profile/
+.profiles/
+shots/
+keys/
+subq-api-key.txt
+*.key
+__pycache__/
+*.pyc
+accounts.txt
