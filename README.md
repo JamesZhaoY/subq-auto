@@ -1,10 +1,12 @@
 # subq-auto
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 SubQ（`console.subq.ai`）控制台的半自动登录、注册与 API Key 创建工具。
 
 浏览器是**可见的 Google Chrome**：脚本负责填邮箱、读邮件验证码、提交登录、创建并保存 API Key；**只有 reCAPTCHA 需要人点一次**（“I'm not a robot”），不绕过任何人机验证。
 
-> 仅用于你本人拥有或被授权的邮箱与账号；请遵守 SubQ / Auth0 / Microsoft 的服务条款。邮箱服务商以本地 Maildesk 为例，你也可以通过 `--pickup` 接自己的取件服务。
+> 仅用于你本人拥有或被授权的邮箱与账号；请遵守 SubQ / Auth0 / Microsoft / Apple 的服务条款。使用前请阅读 [免责声明](DISCLAIMER.md)。邮箱服务商以本地 Maildesk 为例，你也可以通过 `--pickup` 接自己的取件服务。
 
 ## 工作流程
 
@@ -166,3 +168,11 @@ email----password----created_at----mode
 - 若登录后提示没有账号：加 `--signup`；若控制台返回 `INVITE_REQUIRED` / `EMAIL_NOT_ACCEPTED`，说明该邮箱不在 SubQ 的白名单里。
 - Chrome 使用 `no_viewport=True` 启动，窗口由 `--start-maximized` 决定，避免打开时先缩放再最大化造成跳动。
 - 本工具不绕过 reCAPTCHA，也不包含任何邮箱、密码或 API Key。
+
+## 免责声明
+
+本工具为个人项目，与 SubQ、Auth0、Microsoft、Apple 均无关联，未获其授权或支持；使用风险与责任限制详见 [DISCLAIMER.md](DISCLAIMER.md)。
+
+## 许可证
+
+[MIT](LICENSE) © 2026 JamesZhaoY
